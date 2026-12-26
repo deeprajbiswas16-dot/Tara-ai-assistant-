@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-accent: #BE4C63;
+  --color-accent-hover: #A63E53;
+  --color-gold: #B89362;
+}
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  font-family: var(--font-sans);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars */
+.tara-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.tara-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tara-scroll::-webkit-scrollbar-thumb {
+  background: rgba(107, 98, 91, 0.25);
+  border-radius: 9999px;
+}
+
+.tara-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(107, 98, 91, 0.42);
+}
+
+/* Gentle screen tap ripple animation */
+@keyframes screenTapRipple {
+  0% {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.4);
+    opacity: 0;
+  }
+}
+
+.screen-tap-ripple {
+  animation: screenTapRipple 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Range slider styling */
+input[type="range"].tara-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(107, 98, 91, 0.22);
+  outline: none;
+}
+
+input[type="range"].tara-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #BE4C63;
+  cursor: pointer;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+input[type="range"].tara-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #BE4C63;
+  cursor: pointer;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-tap-ripple {
+    animation: none;
+  }
+}

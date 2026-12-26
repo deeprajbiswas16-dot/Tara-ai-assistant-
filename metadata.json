@@ -1,0 +1,6 @@
+{
+  "name": "Tara AI",
+  "description": "Interactive 3D voice companion by Deepraj with lip-sync expressions, Hinglish/Hindi/English chat, Maya Home smart control, device and screen automation, live web search, stocks, weather, and a creation studio.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
