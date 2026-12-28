@@ -3,6 +3,7 @@ import {
   Check,
   Globe,
   Home,
+  KeyRound,
   Lightbulb,
   MapPin,
   Mic,
@@ -111,6 +112,7 @@ interface SettingsPanelProps {
   locationLabel: string;
   onRefreshLocation: () => void;
   onNavigateTab: (tab: AppTab) => void;
+  onOpenFreeLicense?: () => void;
 }
 
 export function SettingsPanel({
@@ -140,6 +142,7 @@ export function SettingsPanel({
   locationLabel,
   onRefreshLocation,
   onNavigateTab,
+  onOpenFreeLicense,
 }: SettingsPanelProps) {
   const [nameDraft, setNameDraft] = useState(userName);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -659,6 +662,16 @@ export function SettingsPanel({
                 <span className="whitespace-nowrap">{label}</span>
               </button>
             ))}
+            {onOpenFreeLicense && (
+              <button
+                type="button"
+                onClick={onOpenFreeLicense}
+                className="flex items-center gap-2 rounded-xl border border-[#1C1917]/10 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#1C1917] transition-colors hover:border-[#BE4C63] dark:border-white/10 dark:bg-[#1C191E] dark:text-[#F5F2EE]"
+              >
+                <KeyRound className="h-3.5 w-3.5 text-[#BE4C63]" />
+                <span className="whitespace-nowrap">Free License</span>
+              </button>
+            )}
           </div>
         </section>
       </div>

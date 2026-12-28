@@ -1,0 +1,91 @@
+{
+  "entities": {
+    "License": {
+      "title": "License",
+      "description": "Single-use TARA AI 2.0 license key issued from the Free License app and permanently locked to one device upon redemption.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Unique license key in format TARA-XXXX-XXXX-XXXX.",
+          "minLength": 19,
+          "maxLength": 19,
+          "pattern": "^TARA-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the issuer/admin who generated this license.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status of the license key.",
+          "enum": ["unused", "used", "revoked"]
+        },
+        "boundDeviceId": {
+          "type": "string",
+          "description": "Empty string while unused; locked permanently to the redeeming device ID once used.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the license key was issued."
+        },
+        "redeemedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the license key was claimed by one device."
+        },
+        "batchId": {
+          "type": "string",
+          "description": "Optional identifier grouping keys minted in the same batch.",
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        }
+      },
+      "required": ["key", "ownerUid", "status", "boundDeviceId", "createdAt"]
+    },
+    "LicenseMeta": {
+      "title": "LicenseMeta",
+      "description": "Tracks total issued licenses against the 1,000,000 (10 lakh) license pool quota.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the issuer/admin.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issuedCount": {
+          "type": "integer",
+          "description": "Cumulative count of issued licenses (0 to 1,000,000)."
+        },
+        "maxQuota": {
+          "type": "integer",
+          "description": "Maximum allowed license quota (1,000,000)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last issuance counter update."
+        }
+      },
+      "required": ["ownerUid", "issuedCount", "maxQuota", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/licenses/{keyId}": {
+      "schema": { "$ref": "#/entities/License" },
+      "description": "Stores every issued single-use TARA AI 2.0 license key indexed by its exact key string."
+    },
+    "/license_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/LicenseMeta" },
+      "description": "Stores the single counter document (counter) tracking issued licenses up to 1,000,000."
+    }
+  }
+}

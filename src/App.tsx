@@ -3,6 +3,8 @@ import { History, Home, Mic, MicOff, Settings } from 'lucide-react';
 import type { LipSyncState } from './avatar/buildTaraAvatar';
 import { ChatPanel } from './components/ChatPanel';
 import { DevicePanel } from './components/DevicePanel';
+import { FreeLicenseApp } from './components/FreeLicenseApp';
+import { LicenseGate } from './components/LicenseGate';
 import { LivePulsePanel } from './components/LivePulsePanel';
 import { MayaHomePanel } from './components/MayaHomePanel';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -19,6 +21,7 @@ import { DEFAULT_VOICE_SETTINGS, getVoiceSampleText } from './data/voices';
 import { useDeviceTelemetry } from './hooks/useDeviceTelemetry';
 import { useTaraVoice, type TranscriptMeta } from './hooks/useTaraVoice';
 import { executeLocalCommand } from './utils/commandExecutor';
+import { loadStoredUnlock, verifyStoredLicense } from './utils/licenseService';
 import type {
   AnimeCharacterId,
   AppTab,
@@ -200,7 +203,7 @@ const NAV_ITEMS: Array<{ id: AppTab; label: string }> = [
   { id: 'settings', label: 'Settings' },
 ];
 
-export default function App() {
+function TaraMainApp({ onOpenFreeLicense }: { onOpenFreeLicense?: () => void }) {
   const telemetry = useDeviceTelemetry();
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [avatarStyle, setAvatarStyle] = useState<AvatarStyle>(() =>
@@ -1089,6 +1092,7 @@ export default function App() {
                 locationLabel={telemetry.locationLabel}
                 onRefreshLocation={telemetry.refreshLocation}
                 onNavigateTab={setActiveTab}
+                onOpenFreeLicense={onOpenFreeLicense}
               />
             )}
 
@@ -1183,3 +1187,82 @@ export default function App() {
     </div>
   );
 }
+
+function isFreeLicenseLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.location.pathname === '/free-license' ||
+    window.location.pathname.startsWith('/free-license/') ||
+    window.location.hash.includes('free-license')
+  );
+}
+
+export default function App() {
+  const [showFreeLicense, setShowFreeLicense] = useState<boolean>(() => isFreeLicenseLocation());
+  const [licenseStatus, setLicenseStatus] = useState<'checking' | 'locked' | 'unlocked'>('checking');
+
+  useEffect(() => {
+    const syncRoute = () => setShowFreeLicense(isFreeLicenseLocation());
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const stored = loadStoredUnlock();
+    if (!stored) {
+      setLicenseStatus('locked');
+      return;
+    }
+    void verifyStoredLicense().then((status) => {
+      if (!active) return;
+      if (status === 'valid' || status === 'offline') {
+        setLicenseStatus('unlocked');
+      } else {
+        setLicenseStatus('locked');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const navigateToFreeLicense = useCallback(() => {
+    if (window.location.hash !== '#/free-license') {
+      window.location.hash = '#/free-license';
+    }
+    setShowFreeLicense(true);
+  }, []);
+
+  const navigateToTara = useCallback(() => {
+    if (window.location.pathname.startsWith('/free-license')) {
+      window.history.pushState({}, '', '/');
+    } else if (window.location.hash.includes('free-license')) {
+      window.history.pushState({}, '', window.location.pathname + window.location.search);
+    }
+    setShowFreeLicense(false);
+  }, []);
+
+  if (showFreeLicense) {
+    return <FreeLicenseApp onBack={navigateToTara} />;
+  }
+
+  if (licenseStatus === 'checking') {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-black">
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/15 border-t-white/75" />
+      </div>
+    );
+  }
+
+  if (licenseStatus === 'locked') {
+    return <LicenseGate onUnlocked={() => setLicenseStatus('unlocked')} />;
+  }
+
+  return <TaraMainApp onOpenFreeLicense={navigateToFreeLicense} />;
+}
+

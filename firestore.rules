@@ -1,0 +1,149 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLicenseKey(id) {
+      return id is string && id.size() == 19 && id.matches('^TARA-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'deeprajbiswas16@gmail.com';
+    }
+
+    function isValidLicense(data) {
+      return data.key is string
+        && data.key.size() == 19
+        && data.key.matches('^TARA-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$')
+        && data.ownerUid is string
+        && data.ownerUid.size() >= 1
+        && data.ownerUid.size() <= 128
+        && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.status is string
+        && data.status in ['unused', 'used', 'revoked']
+        && data.boundDeviceId is string
+        && data.boundDeviceId.size() <= 128
+        && data.boundDeviceId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.createdAt is timestamp
+        && (!('redeemedAt' in data) || data.redeemedAt is timestamp)
+        && (!('batchId' in data) || (
+          data.batchId is string
+          && data.batchId.size() <= 48
+          && data.batchId.matches('^[a-zA-Z0-9_\\-]*$')
+        ));
+    }
+
+    function isValidLicenseMeta(data) {
+      return data.ownerUid is string
+        && data.ownerUid.size() >= 1
+        && data.ownerUid.size() <= 128
+        && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.issuedCount is int
+        && data.issuedCount >= 0
+        && data.issuedCount <= 1000000
+        && data.maxQuota is int
+        && data.maxQuota == 1000000
+        && data.updatedAt is timestamp;
+    }
+
+    match /licenses/{keyId} {
+      // Allow exact single-key lookup only (no bulk enumeration by buyers).
+      // Keys use 12 random alphanumeric chars (3.2e21 space) and contain zero PII.
+      allow get: if isValidLicenseKey(keyId);
+
+      // Only the verified owner can list issued license keys.
+      allow list: if isAdmin() && resource.data.ownerUid == request.auth.uid;
+
+      // Only the verified owner can mint new unused license keys.
+      allow create: if isAdmin()
+        && isValidLicenseKey(keyId)
+        && isValidLicense(incoming())
+        && incoming().keys().hasAll(['key', 'ownerUid', 'status', 'boundDeviceId', 'createdAt'])
+        && incoming().keys().hasOnly(['key', 'ownerUid', 'status', 'boundDeviceId', 'createdAt', 'batchId'])
+        && incoming().key == keyId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'unused'
+        && incoming().boundDeviceId == ''
+        && incoming().createdAt == request.time;
+
+      // Two strict update branches:
+      // 1) Admin may revoke or unbind a license.
+      // 2) Any buyer with the exact unused key may claim it ONCE permanently for one device.
+      allow update: if isValidLicenseKey(keyId)
+        && isValidLicense(incoming())
+        && (
+          (
+            isAdmin()
+            && incoming().key == existing().key
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().createdAt == existing().createdAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'boundDeviceId'])
+          )
+          ||
+          (
+            existing().status == 'unused'
+            && existing().boundDeviceId == ''
+            && incoming().status == 'used'
+            && incoming().boundDeviceId.size() >= 12
+            && incoming().boundDeviceId.size() <= 128
+            && incoming().boundDeviceId.matches('^[a-zA-Z0-9_\\-]+$')
+            && incoming().key == existing().key
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().createdAt == existing().createdAt
+            && incoming().redeemedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'boundDeviceId', 'redeemedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidLicenseKey(keyId);
+    }
+
+    match /license_meta/{metaId} {
+      allow get: if isAdmin() && isValidId(metaId) && metaId == 'counter';
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(metaId)
+        && metaId == 'counter'
+        && isValidLicenseMeta(incoming())
+        && incoming().keys().hasAll(['ownerUid', 'issuedCount', 'maxQuota', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerUid', 'issuedCount', 'maxQuota', 'updatedAt'])
+        && incoming().ownerUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(metaId)
+        && metaId == 'counter'
+        && isValidLicenseMeta(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().maxQuota == existing().maxQuota
+        && incoming().issuedCount >= existing().issuedCount
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['issuedCount', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}
